@@ -1,0 +1,202 @@
+[
+  {
+    "strategy_name": "cn_stock_strategy_oversold_bounce",
+    "cn_name": "超卖反弹策略",
+    "signal_type": "buy",
+    "strength": "medium",
+    "semantic_text": "策略名称：超卖反弹策略\n信号类型：buy\n信号强度：medium\n策略描述：RSI和KDJ同时处于超卖区域，预期反弹\n触发条件：rsi_6 <= 30 AND rsi_6 >= 10 AND kdjk <= 25 AND kdjd <= 35 AND kdjj <= 20 AND cci <= -100 AND cci >= -200 AND wr_6 <= -80 AND wr_6 >= -90\n适用场景：适用于下跌末期，需结合成交量确认，适合短线操作\n风险提示：若大盘处于下跌趋势，可能失败，建议控制仓位\n历史表现：历史胜率约65%，平均持有3-5天\n市场环境：适合震荡市和下跌末期\n确认信号：成交量放大, MACD金叉, 突破短期均线\n语义标签：超卖反弹, 技术指标, 短线, 反转",
+    "semantic_tags": [
+      "超卖反弹",
+      "技术指标",
+      "短线",
+      "反转"
+    ],
+    "conditions": "rsi_6 <= 30 AND rsi_6 >= 10 AND kdjk <= 25 AND kdjd <= 35 AND kdjj <= 20 AND cci <= -100 AND cci >= -200 AND wr_6 <= -80 AND wr_6 >= -90",
+    "description": "RSI和KDJ同时处于超卖区域，预期反弹",
+    "usage_notes": "适用于下跌末期，需结合成交量确认，适合短线操作",
+    "risk_warning": "若大盘处于下跌趋势，可能失败，建议控制仓位",
+    "historical_performance": "历史胜率约65%，平均持有3-5天",
+    "market_conditions": "适合震荡市和下跌末期",
+    "confirmation_signals": [
+      "成交量放大",
+      "MACD金叉",
+      "突破短期均线"
+    ],
+    "create_time": "2025-10-18T09:16:53.219831"
+  },
+  {
+    "strategy_name": "cn_stock_strategy_overbought_drop",
+    "cn_name": "超买回调策略",
+    "signal_type": "sell",
+    "strength": "medium",
+    "semantic_text": "策略名称：超买回调策略\n信号类型：sell\n信号强度：medium\n策略描述：RSI和KDJ同时处于超买区域，预期回调\n触发条件：rsi_6 >= 70 AND rsi_6 <= 90 AND kdjk >= 75 AND kdjd >= 70 AND kdjj >= 80 AND cci >= 100 AND cci <= 200 AND wr_6 >= -30 AND wr_6 <= -10\n适用场景：适用于上涨末期，适合获利了结或减仓\n风险提示：强势股可能继续上涨，建议分批减仓\n历史表现：历史胜率约70%，平均持有2-3天\n市场环境：适合上涨末期和震荡市\n确认信号：成交量萎缩, MACD死叉, 跌破短期均线\n语义标签：超买回调, 技术指标, 短线, 卖出",
+    "semantic_tags": [
+      "超买回调",
+      "技术指标",
+      "短线",
+      "卖出"
+    ],
+    "conditions": "rsi_6 >= 70 AND rsi_6 <= 90 AND kdjk >= 75 AND kdjd >= 70 AND kdjj >= 80 AND cci >= 100 AND cci <= 200 AND wr_6 >= -30 AND wr_6 <= -10",
+    "description": "RSI和KDJ同时处于超买区域，预期回调",
+    "usage_notes": "适用于上涨末期，适合获利了结或减仓",
+    "risk_warning": "强势股可能继续上涨，建议分批减仓",
+    "historical_performance": "历史胜率约70%，平均持有2-3天",
+    "market_conditions": "适合上涨末期和震荡市",
+    "confirmation_signals": [
+      "成交量萎缩",
+      "MACD死叉",
+      "跌破短期均线"
+    ],
+    "create_time": "2025-10-18T09:16:53.219840"
+  },
+  {
+    "strategy_name": "cn_stock_strategy_macd_golden_cross",
+    "cn_name": "MACD金叉策略",
+    "signal_type": "buy",
+    "strength": "strong",
+    "semantic_text": "策略名称：MACD金叉策略\n信号类型：buy\n信号强度：strong\n策略描述：MACD金叉且RSI未超买，适合买入\n触发条件：macd > macds AND macdh > 0 AND rsi_6 >= 30 AND rsi_6 <= 70 AND kdjk >= 20 AND kdjk <= 80\n适用场景：经典的趋势跟随策略，适合中线持有\n风险提示：需确认趋势强度，避免假突破\n历史表现：历史胜率约75%，平均持有7-15天\n市场环境：适合趋势明确的上涨行情\n确认信号：成交量配合, 均线多头排列, 突破重要阻力位\n语义标签：MACD金叉, 技术指标, 中线, 趋势",
+    "semantic_tags": [
+      "MACD金叉",
+      "技术指标",
+      "中线",
+      "趋势"
+    ],
+    "conditions": "macd > macds AND macdh > 0 AND rsi_6 >= 30 AND rsi_6 <= 70 AND kdjk >= 20 AND kdjk <= 80",
+    "description": "MACD金叉且RSI未超买，适合买入",
+    "usage_notes": "经典的趋势跟随策略，适合中线持有",
+    "risk_warning": "需确认趋势强度，避免假突破",
+    "historical_performance": "历史胜率约75%，平均持有7-15天",
+    "market_conditions": "适合趋势明确的上涨行情",
+    "confirmation_signals": [
+      "成交量配合",
+      "均线多头排列",
+      "突破重要阻力位"
+    ],
+    "create_time": "2025-10-18T09:16:53.219845"
+  },
+  {
+    "strategy_name": "cn_stock_strategy_hammer_reversal",
+    "cn_name": "锤头反转策略",
+    "signal_type": "buy",
+    "strength": "medium",
+    "semantic_text": "策略名称：锤头反转策略\n信号类型：buy\n信号强度：medium\n策略描述：锤头形态配合超卖指标，预期反转\n触发条件：hammer = 100 AND rsi_6 <= 35 AND kdjk <= 30\n适用场景：经典的反转形态，需结合成交量确认\n风险提示：若出现在下跌趋势中，可能只是反弹\n历史表现：历史胜率约68%，平均持有3-7天\n市场环境：适合下跌末期和震荡市\n确认信号：下影线长度, 成交量放大, 次日阳线确认\n语义标签：锤头反转, K线形态, 底部反转, 短线",
+    "semantic_tags": [
+      "锤头反转",
+      "K线形态",
+      "底部反转",
+      "短线"
+    ],
+    "conditions": "hammer = 100 AND rsi_6 <= 35 AND kdjk <= 30",
+    "description": "锤头形态配合超卖指标，预期反转",
+    "usage_notes": "经典的反转形态，需结合成交量确认",
+    "risk_warning": "若出现在下跌趋势中，可能只是反弹",
+    "historical_performance": "历史胜率约68%，平均持有3-7天",
+    "market_conditions": "适合下跌末期和震荡市",
+    "confirmation_signals": [
+      "下影线长度",
+      "成交量放大",
+      "次日阳线确认"
+    ],
+    "create_time": "2025-10-18T09:16:53.219848"
+  },
+  {
+    "strategy_name": "cn_stock_strategy_shooting_star",
+    "cn_name": "射击之星策略",
+    "signal_type": "sell",
+    "strength": "medium",
+    "semantic_text": "策略名称：射击之星策略\n信号类型：sell\n信号强度：medium\n策略描述：射击之星形态配合超买指标，预期回调\n触发条件：shooting_star = 100 AND rsi_6 >= 65 AND kdjk >= 70\n适用场景：典型的顶部反转信号，适合获利了结\n风险提示：强势股可能继续上涨，建议分批减仓\n历史表现：历史胜率约72%，平均持有2-5天\n市场环境：适合上涨末期\n确认信号：上影线长度, 成交量萎缩, 次日阴线确认\n语义标签：射击之星, K线形态, 顶部反转, 短线",
+    "semantic_tags": [
+      "射击之星",
+      "K线形态",
+      "顶部反转",
+      "短线"
+    ],
+    "conditions": "shooting_star = 100 AND rsi_6 >= 65 AND kdjk >= 70",
+    "description": "射击之星形态配合超买指标，预期回调",
+    "usage_notes": "典型的顶部反转信号，适合获利了结",
+    "risk_warning": "强势股可能继续上涨，建议分批减仓",
+    "historical_performance": "历史胜率约72%，平均持有2-5天",
+    "market_conditions": "适合上涨末期",
+    "confirmation_signals": [
+      "上影线长度",
+      "成交量萎缩",
+      "次日阴线确认"
+    ],
+    "create_time": "2025-10-18T09:16:53.219850"
+  },
+  {
+    "strategy_name": "cn_stock_strategy_doji_reversal",
+    "cn_name": "十字星反转策略",
+    "signal_type": "both",
+    "strength": "strong",
+    "semantic_text": "策略名称：十字星反转策略\n信号类型：both\n信号强度：strong\n策略描述：十字星形态配合极端指标，预期反转\n触发条件：(rsi_6 <= 25 OR rsi_6 >= 75) AND (kdjk <= 20 OR kdjk >= 80) AND doji_star = 100\n适用场景：多空平衡信号，需结合后续K线确认方向\n风险提示：方向不明确，需等待确认信号\n历史表现：历史胜率约60%，平均持有5-10天\n市场环境：适合关键位置和趋势转换点\n确认信号：后续K线方向, 成交量变化, 均线位置\n语义标签：十字星, K线形态, 反转信号, 中线",
+    "semantic_tags": [
+      "十字星",
+      "K线形态",
+      "反转信号",
+      "中线"
+    ],
+    "conditions": "(rsi_6 <= 25 OR rsi_6 >= 75) AND (kdjk <= 20 OR kdjk >= 80) AND doji_star = 100",
+    "description": "十字星形态配合极端指标，预期反转",
+    "usage_notes": "多空平衡信号，需结合后续K线确认方向",
+    "risk_warning": "方向不明确，需等待确认信号",
+    "historical_performance": "历史胜率约60%，平均持有5-10天",
+    "market_conditions": "适合关键位置和趋势转换点",
+    "confirmation_signals": [
+      "后续K线方向",
+      "成交量变化",
+      "均线位置"
+    ],
+    "create_time": "2025-10-18T09:16:53.219853"
+  },
+  {
+    "strategy_name": "cn_stock_strategy_breakout_momentum",
+    "cn_name": "突破动量策略",
+    "signal_type": "buy",
+    "strength": "strong",
+    "semantic_text": "策略名称：突破动量策略\n信号类型：buy\n信号强度：strong\n策略描述：平台突破配合动量指标，强势买入信号\n触发条件：rsi_6 >= 50 AND rsi_6 <= 80 AND macd > macds AND macdh > 0 AND kdjk >= 50 AND kdjk <= 85 AND cci >= 50 AND cci <= 150 AND (breakaway = 100 OR mat_hold = 100)\n适用场景：强势突破信号，适合追涨操作\n风险提示：追涨风险较高，需控制仓位\n历史表现：历史胜率约78%，平均持有10-20天\n市场环境：适合上涨趋势中的突破\n确认信号：成交量放大, 均线支撑, 板块轮动\n语义标签：突破动量, 综合策略, 强势, 中线",
+    "semantic_tags": [
+      "突破动量",
+      "综合策略",
+      "强势",
+      "中线"
+    ],
+    "conditions": "rsi_6 >= 50 AND rsi_6 <= 80 AND macd > macds AND macdh > 0 AND kdjk >= 50 AND kdjk <= 85 AND cci >= 50 AND cci <= 150 AND (breakaway = 100 OR mat_hold = 100)",
+    "description": "平台突破配合动量指标，强势买入信号",
+    "usage_notes": "强势突破信号，适合追涨操作",
+    "risk_warning": "追涨风险较高，需控制仓位",
+    "historical_performance": "历史胜率约78%，平均持有10-20天",
+    "market_conditions": "适合上涨趋势中的突破",
+    "confirmation_signals": [
+      "成交量放大",
+      "均线支撑",
+      "板块轮动"
+    ],
+    "create_time": "2025-10-18T09:16:53.219855"
+  },
+  {
+    "strategy_name": "cn_stock_strategy_volume_surge",
+    "cn_name": "放量突破策略",
+    "signal_type": "buy",
+    "strength": "strong",
+    "semantic_text": "策略名称：放量突破策略\n信号类型：buy\n信号强度：strong\n策略描述：放量配合技术指标和形态，强势信号\n触发条件：vr >= 150 AND vr <= 300 AND rsi_6 >= 40 AND rsi_6 <= 75 AND macd > macds AND macdh > 0 AND (breakaway = 100 OR mat_hold = 100)\n适用场景：量价配合的强势信号，适合短线操作\n风险提示：需确认放量的持续性\n历史表现：历史胜率约80%，平均持有5-10天\n市场环境：适合有消息刺激的个股\n确认信号：持续放量, 价格突破, 资金流入\n语义标签：放量突破, 综合策略, 强势, 短线",
+    "semantic_tags": [
+      "放量突破",
+      "综合策略",
+      "强势",
+      "短线"
+    ],
+    "conditions": "vr >= 150 AND vr <= 300 AND rsi_6 >= 40 AND rsi_6 <= 75 AND macd > macds AND macdh > 0 AND (breakaway = 100 OR mat_hold = 100)",
+    "description": "放量配合技术指标和形态，强势信号",
+    "usage_notes": "量价配合的强势信号，适合短线操作",
+    "risk_warning": "需确认放量的持续性",
+    "historical_performance": "历史胜率约80%，平均持有5-10天",
+    "market_conditions": "适合有消息刺激的个股",
+    "confirmation_signals": [
+      "持续放量",
+      "价格突破",
+      "资金流入"
+    ],
+    "create_time": "2025-10-18T09:16:53.219858"
+  }
+]

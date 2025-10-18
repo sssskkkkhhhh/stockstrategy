@@ -1,0 +1,137 @@
+version: '3.8'
+
+services:
+  # 主应用服务
+  stock-rag-app:
+    build: .
+    container_name: stock-rag-app
+    ports:
+      - "7860:7860"
+    environment:
+      - PYTHONPATH=/app
+      - DISABLE_PROXY=1
+      - MYSQL_HOST=mysql
+      - MYSQL_PORT=3306
+      - MYSQL_DATABASE=stock_rag
+      - MYSQL_USER=root
+      - MYSQL_PASSWORD=password
+      - CLICKHOUSE_HOST=clickhouse
+      - CLICKHOUSE_PORT=8123
+      - CLICKHOUSE_DATABASE=stock_data
+      - CLICKHOUSE_USER=default
+      - CLICKHOUSE_PASSWORD=
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./cache:/app/cache
+    depends_on:
+      - mysql
+      - clickhouse
+      - redis
+    restart: unless-stopped
+    networks:
+      - stock-rag-network
+
+  # MySQL数据库
+  mysql:
+    image: mysql:8.0
+    container_name: stock-rag-mysql
+    environment:
+      - MYSQL_ROOT_PASSWORD=password
+      - MYSQL_DATABASE=stock_rag
+      - MYSQL_USER=stock_user
+      - MYSQL_PASSWORD=stock_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql:/docker-entrypoint-initdb.d
+    restart: unless-stopped
+    networks:
+      - stock-rag-network
+
+  # ClickHouse数据库
+  clickhouse:
+    image: clickhouse/clickhouse-server:22.8
+    container_name: stock-rag-clickhouse
+    environment:
+      - CLICKHOUSE_DB=stock_data
+      - CLICKHOUSE_USER=default
+      - CLICKHOUSE_PASSWORD=
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./clickhouse/init:/docker-entrypoint-initdb.d
+    restart: unless-stopped
+    networks:
+      - stock-rag-network
+
+  # Redis缓存
+  redis:
+    image: redis:7-alpine
+    container_name: stock-rag-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    networks:
+      - stock-rag-network
+
+  # Nginx反向代理
+  nginx:
+    image: nginx:alpine
+    container_name: stock-rag-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./nginx/ssl:/etc/nginx/ssl
+    depends_on:
+      - stock-rag-app
+    restart: unless-stopped
+    networks:
+      - stock-rag-network
+
+  # 监控服务
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: stock-rag-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    restart: unless-stopped
+    networks:
+      - stock-rag-network
+
+  # 日志收集
+  grafana:
+    image: grafana/grafana:latest
+    container_name: stock-rag-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+    restart: unless-stopped
+    networks:
+      - stock-rag-network
+
+volumes:
+  mysql_data:
+  clickhouse_data:
+  redis_data:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  stock-rag-network:
+    driver: bridge

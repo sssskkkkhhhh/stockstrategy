@@ -1,0 +1,541 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+from sqlalchemy import DATE, VARCHAR, FLOAT, BIGINT, SmallInteger, DATETIME
+from sqlalchemy.dialects.mysql import BIT
+import talib as tl
+from instock.core.strategy import enter
+from instock.core.strategy import turtle_trade
+from instock.core.strategy import climax_limitdown
+from instock.core.strategy import low_atr
+from instock.core.strategy import backtrace_ma250
+from instock.core.strategy import breakthrough_platform
+from instock.core.strategy import parking_apron
+from instock.core.strategy import low_backtrace_increase
+from instock.core.strategy import keep_increasing
+from instock.core.strategy import high_tight_flag
+
+__author__ = 'myh '
+__date__ = '2023/3/10 '
+
+RATE_FIELDS_COUNT = 100  # N日收益率字段数目，即N值
+_COLLATE = "utf8mb4_general_ci"
+
+TABLE_CN_STOCK_FOREIGN_KEY = {'name': 'cn_stock_foreign_key', 'cn': '股票外键',
+                              'columns': {'date': {'type': DATE, 'cn': '日期', 'size': 0},
+                                          'code': {'type': VARCHAR(6, _COLLATE), 'cn': '代码', 'size': 60},
+                                          'name': {'type': VARCHAR(20, _COLLATE), 'cn': '名称', 'size': 70}}}
+
+TABLE_CN_STOCK_BACKTEST_DATA = {'name': 'cn_stock_backtest_data', 'cn': '股票回归测试数据',
+                                'columns': {'rate_%s' % i: {'type': FLOAT, 'cn': '%s日收益率' % i, 'size': 100} for i in
+                                            range(1, RATE_FIELDS_COUNT + 1, 1)}}
+
+STOCK_STATS_DATA = {'name': 'calculate_indicator', 'cn': '股票统计/指标计算助手库',
+                    'columns': {'close': {'type': FLOAT, 'cn': '价格', 'size': 0},
+                                'macd': {'type': FLOAT, 'cn': 'dif', 'size': 70},
+                                'macds': {'type': FLOAT, 'cn': 'macd', 'size': 70},
+                                'macdh': {'type': FLOAT, 'cn': 'histogram', 'size': 70},
+                                'kdjk': {'type': FLOAT, 'cn': 'kdjk', 'size': 70},
+                                'kdjd': {'type': FLOAT, 'cn': 'kdjd', 'size': 70},
+                                'kdjj': {'type': FLOAT, 'cn': 'kdjj', 'size': 70},
+                                'boll_ub': {'type': FLOAT, 'cn': 'boll上轨', 'size': 70},
+                                'boll': {'type': FLOAT, 'cn': 'boll', 'size': 70},
+                                'boll_lb': {'type': FLOAT, 'cn': 'boll下轨', 'size': 70},
+                                'trix': {'type': FLOAT, 'cn': 'trix', 'size': 70},
+                                'trix_20_sma': {'type': FLOAT, 'cn': 'trma', 'size': 70},
+                                'tema': {'type': FLOAT, 'cn': 'tema', 'size': 70},
+                                'cr': {'type': FLOAT, 'cn': 'cr', 'size': 70},
+                                'cr-ma1': {'type': FLOAT, 'cn': 'cr-ma1', 'size': 70},
+                                'cr-ma2': {'type': FLOAT, 'cn': 'cr-ma2', 'size': 70},
+                                'cr-ma3': {'type': FLOAT, 'cn': 'cr-ma3', 'size': 70},
+                                'rsi_6': {'type': FLOAT, 'cn': 'rsi_6', 'size': 70},
+                                'rsi_12': {'type': FLOAT, 'cn': 'rsi_12', 'size': 70},
+                                'rsi': {'type': FLOAT, 'cn': 'rsi', 'size': 70},
+                                'rsi_24': {'type': FLOAT, 'cn': 'rsi_24', 'size': 70},
+                                'vr': {'type': FLOAT, 'cn': 'vr', 'size': 70},
+                                'vr_6_sma': {'type': FLOAT, 'cn': 'mavr', 'size': 70},
+                                'roc': {'type': FLOAT, 'cn': 'roc', 'size': 70},
+                                'rocma': {'type': FLOAT, 'cn': 'rocma', 'size': 70},
+                                'rocema': {'type': FLOAT, 'cn': 'rocema', 'size': 70},
+                                'pdi': {'type': FLOAT, 'cn': 'pdi', 'size': 70},
+                                'mdi': {'type': FLOAT, 'cn': 'mdi', 'size': 70},
+                                'dx': {'type': FLOAT, 'cn': 'dx', 'size': 70},
+                                'adx': {'type': FLOAT, 'cn': 'adx', 'size': 70},
+                                'adxr': {'type': FLOAT, 'cn': 'adxr', 'size': 70},
+                                'wr_6': {'type': FLOAT, 'cn': 'wr_6', 'size': 70},
+                                'wr_10': {'type': FLOAT, 'cn': 'wr_10', 'size': 70},
+                                'wr_14': {'type': FLOAT, 'cn': 'wr_14', 'size': 70},
+                                'cci': {'type': FLOAT, 'cn': 'cci', 'size': 70},
+                                'cci_84': {'type': FLOAT, 'cn': 'cci_84', 'size': 70},
+                                'tr': {'type': FLOAT, 'cn': 'tr', 'size': 70},
+                                'atr': {'type': FLOAT, 'cn': 'atr', 'size': 70},
+                                'dma': {'type': FLOAT, 'cn': 'dma', 'size': 70},
+                                'dma_10_sma': {'type': FLOAT, 'cn': 'ama', 'size': 70},
+                                'obv': {'type': FLOAT, 'cn': 'obv', 'size': 70},
+                                'sar': {'type': FLOAT, 'cn': 'sar', 'size': 70},
+                                'psy': {'type': FLOAT, 'cn': 'psy', 'size': 70},
+                                'psyma': {'type': FLOAT, 'cn': 'psyma', 'size': 70},
+                                'br': {'type': FLOAT, 'cn': 'br', 'size': 70},
+                                'ar': {'type': FLOAT, 'cn': 'ar', 'size': 70},
+                                'emv': {'type': FLOAT, 'cn': 'emv', 'size': 70},
+                                'emva': {'type': FLOAT, 'cn': 'emva', 'size': 70},
+                                'bias': {'type': FLOAT, 'cn': 'bias', 'size': 70},
+                                'mfi': {'type': FLOAT, 'cn': 'mfi', 'size': 70},
+                                'mfisma': {'type': FLOAT, 'cn': 'mfisma', 'size': 70},
+                                'vwma': {'type': FLOAT, 'cn': 'vwma', 'size': 70},
+                                'mvwma': {'type': FLOAT, 'cn': 'mvwma', 'size': 70},
+                                'ppo': {'type': FLOAT, 'cn': 'ppo', 'size': 70},
+                                'ppos': {'type': FLOAT, 'cn': 'ppos', 'size': 70},
+                                'ppoh': {'type': FLOAT, 'cn': 'ppoh', 'size': 70},
+                                'wt1': {'type': FLOAT, 'cn': 'wt1', 'size': 70},
+                                'wt2': {'type': FLOAT, 'cn': 'wt2', 'size': 70},
+                                'supertrend_ub': {'type': FLOAT, 'cn': 'supertrend_ub', 'size': 70},
+                                'supertrend': {'type': FLOAT, 'cn': 'supertrend', 'size': 70},
+                                'supertrend_lb': {'type': FLOAT, 'cn': 'supertrend_lb', 'size': 70},
+                                'dpo': {'type': FLOAT, 'cn': 'dpo', 'size': 70},
+                                'madpo': {'type': FLOAT, 'cn': 'madpo', 'size': 70},
+                                'vhf': {'type': FLOAT, 'cn': 'vhf', 'size': 70},
+                                'rvi': {'type': FLOAT, 'cn': 'rvi', 'size': 70},
+                                'rvis': {'type': FLOAT, 'cn': 'rvis', 'size': 70},
+                                'fi': {'type': FLOAT, 'cn': 'fi', 'size': 70},
+                                'force_2': {'type': FLOAT, 'cn': 'force_2', 'size': 70},
+                                'force_13': {'type': FLOAT, 'cn': 'force_13', 'size': 70},
+                                'ene_ue': {'type': FLOAT, 'cn': 'ene上轨', 'size': 70},
+                                'ene': {'type': FLOAT, 'cn': 'ene', 'size': 70},
+                                'ene_le': {'type': FLOAT, 'cn': 'ene下轨', 'size': 70},
+                                'stochrsi_k': {'type': FLOAT, 'cn': 'stochrsi_k', 'size': 70},
+                                'stochrsi_d': {'type': FLOAT, 'cn': 'stochrsi_d', 'size': 70},
+                                'ma5': {'type': FLOAT, 'cn': 'ma5', 'size': 70},
+                                'ma10': {'type': FLOAT, 'cn': 'ma10', 'size': 70},
+                                'ma15': {'type': FLOAT, 'cn': 'ma15', 'size': 70},
+                                'ma20': {'type': FLOAT, 'cn': 'ma20', 'size': 70},
+                                'ma30': {'type': FLOAT, 'cn': 'ma30', 'size': 70},
+                                'ma60': {'type': FLOAT, 'cn': 'ma60', 'size': 70},
+                                'ma200': {'type': FLOAT, 'cn': 'ma200', 'size': 70},
+                                'macd5': {'type': FLOAT, 'cn': 'macd5', 'size': 70},
+                                'macds5': {'type': FLOAT, 'cn': 'macds5', 'size': 70},
+                                'macdh5': {'type': FLOAT, 'cn': 'macdh5', 'size': 70},
+                                'macd10': {'type': FLOAT, 'cn': 'macd10', 'size': 70},
+                                'macds10': {'type': FLOAT, 'cn': 'macds10', 'size': 70},
+                                'macdh10': {'type': FLOAT, 'cn': 'macdh10', 'size': 70},
+                                'macd15': {'type': FLOAT, 'cn': 'macd15', 'size': 70},
+                                'macds15': {'type': FLOAT, 'cn': 'macds15', 'size': 70},
+                                'macdh15': {'type': FLOAT, 'cn': 'macdh15', 'size': 70},
+                                'macd20': {'type': FLOAT, 'cn': 'macd20', 'size': 70},
+                                'macds20': {'type': FLOAT, 'cn': 'macds20', 'size': 70},
+                                'macdh20': {'type': FLOAT, 'cn': 'macdh20', 'size': 70},
+                                'macd30': {'type': FLOAT, 'cn': 'macd30', 'size': 70},
+                                'macds30': {'type': FLOAT, 'cn': 'macds30', 'size': 70},
+                                'macdh30': {'type': FLOAT, 'cn': 'macdh30', 'size': 70}}}
+
+TABLE_CN_STOCK_INDICATORS = {'name': 'cn_stock_indicators', 'cn': '股票指标数据',
+                             'columns': TABLE_CN_STOCK_FOREIGN_KEY['columns'].copy()}
+TABLE_CN_STOCK_INDICATORS['columns'].update(STOCK_STATS_DATA['columns'])
+
+_tmp_columns = TABLE_CN_STOCK_FOREIGN_KEY['columns'].copy()
+_tmp_columns.update(TABLE_CN_STOCK_BACKTEST_DATA['columns'])
+
+TABLE_CN_STOCK_INDICATORS_BUY = {'name': 'cn_stock_indicators_buy', 'cn': '股票指标买入',
+                                 'columns': _tmp_columns}
+
+TABLE_CN_STOCK_INDICATORS_SELL = {'name': 'cn_stock_indicators_sell', 'cn': '股票指标卖出',
+                                  'columns': _tmp_columns}
+
+TABLE_CN_STOCK_STRATEGIES = [
+    {'name': 'cn_stock_strategy_enter', 'cn': '放量上涨', 'size': 70, 'func': enter.check_volume,
+     'columns': _tmp_columns},
+    {'name': 'cn_stock_strategy_keep_increasing', 'cn': '均线多头', 'size': 70, 'func': keep_increasing.check,
+     'columns': _tmp_columns},
+    {'name': 'cn_stock_strategy_parking_apron', 'cn': '停机坪', 'size': 70, 'func': parking_apron.check,
+     'columns': _tmp_columns},
+    {'name': 'cn_stock_strategy_backtrace_ma250', 'cn': '回踩年线', 'size': 70, 'func': backtrace_ma250.check,
+     'columns': _tmp_columns},
+    {'name': 'cn_stock_strategy_breakthrough_platform', 'cn': '突破平台', 'size': 70,
+     'func': breakthrough_platform.check,
+     'columns': _tmp_columns},
+    {'name': 'cn_stock_strategy_low_backtrace_increase', 'cn': '无大幅回撤', 'size': 70,
+     'func': low_backtrace_increase.check,
+     'columns': _tmp_columns},
+    {'name': 'cn_stock_strategy_turtle_trade', 'cn': '海龟交易法则', 'size': 70, 'func': turtle_trade.check_enter,
+     'columns': _tmp_columns},
+    {'name': 'cn_stock_strategy_high_tight_flag', 'cn': '高而窄的旗形', 'size': 70,
+     'func': high_tight_flag.check_high_tight,
+     'columns': _tmp_columns},
+    {'name': 'cn_stock_strategy_climax_limitdown', 'cn': '放量跌停', 'size': 70, 'func': climax_limitdown.check,
+     'columns': _tmp_columns},
+    {'name': 'cn_stock_strategy_low_atr', 'cn': '低ATR成长', 'size': 70, 'func': low_atr.check_low_increase,
+     'columns': _tmp_columns}
+]
+
+STOCK_KLINE_PATTERN_DATA = {'name': 'cn_stock_pattern_recognitions', 'cn': 'K线形态',
+                            'columns': {
+                                'tow_crows': {'type': SmallInteger, 'cn': '两只乌鸦', 'size': 70, 'func': tl.CDL2CROWS},
+                                'upside_gap_two_crows': {'type': SmallInteger, 'cn': '向上跳空的两只乌鸦', 'size': 70,
+                                                         'func': tl.CDLUPSIDEGAP2CROWS},
+                                'three_black_crows': {'type': SmallInteger, 'cn': '三只乌鸦', 'size': 70,
+                                                      'func': tl.CDL3BLACKCROWS},
+                                'identical_three_crows': {'type': SmallInteger, 'cn': '三胞胎乌鸦', 'size': 70,
+                                                          'func': tl.CDLIDENTICAL3CROWS},
+                                'three_line_strike': {'type': SmallInteger, 'cn': '三线打击', 'size': 70,
+                                                      'func': tl.CDL3LINESTRIKE},
+                                'dark_cloud_cover': {'type': SmallInteger, 'cn': '乌云压顶', 'size': 70,
+                                                     'func': tl.CDLDARKCLOUDCOVER},
+                                'evening_doji_star': {'type': SmallInteger, 'cn': '十字暮星', 'size': 70,
+                                                      'func': tl.CDLEVENINGDOJISTAR},
+                                'doji_Star': {'type': SmallInteger, 'cn': '十字星', 'size': 70, 'func': tl.CDLDOJISTAR},
+                                'hanging_man': {'type': SmallInteger, 'cn': '上吊线', 'size': 70,
+                                                'func': tl.CDLHANGINGMAN},
+                                'hikkake_pattern': {'type': SmallInteger, 'cn': '陷阱', 'size': 70,
+                                                    'func': tl.CDLHIKKAKE},
+                                'modified_hikkake_pattern': {'type': SmallInteger, 'cn': '修正陷阱', 'size': 70,
+                                                             'func': tl.CDLHIKKAKEMOD},
+                                'in_neck_pattern': {'type': SmallInteger, 'cn': '颈内线', 'size': 70,
+                                                    'func': tl.CDLINNECK},
+                                'on_neck_pattern': {'type': SmallInteger, 'cn': '颈上线', 'size': 70,
+                                                    'func': tl.CDLONNECK},
+                                'thrusting_pattern': {'type': SmallInteger, 'cn': '插入', 'size': 70,
+                                                      'func': tl.CDLTHRUSTING},
+                                'shooting_star': {'type': SmallInteger, 'cn': '射击之星', 'size': 70,
+                                                  'func': tl.CDLSHOOTINGSTAR},
+                                'stalled_pattern': {'type': SmallInteger, 'cn': '停顿形态', 'size': 70,
+                                                    'func': tl.CDLSTALLEDPATTERN},
+                                'advance_block': {'type': SmallInteger, 'cn': '大敌当前', 'size': 70,
+                                                  'func': tl.CDLADVANCEBLOCK},
+                                'high_wave_candle': {'type': SmallInteger, 'cn': '风高浪大线', 'size': 70,
+                                                     'func': tl.CDLHIGHWAVE},
+                                'engulfing_pattern': {'type': SmallInteger, 'cn': '吞噬模式', 'size': 70,
+                                                      'func': tl.CDLENGULFING},
+                                'abandoned_baby': {'type': SmallInteger, 'cn': '弃婴', 'size': 70,
+                                                   'func': tl.CDLABANDONEDBABY},
+                                'closing_marubozu': {'type': SmallInteger, 'cn': '收盘缺影线', 'size': 70,
+                                                     'func': tl.CDLCLOSINGMARUBOZU},
+                                'doji': {'type': SmallInteger, 'cn': '十字', 'size': 70, 'func': tl.CDLDOJI},
+                                'up_down_gap': {'type': SmallInteger, 'cn': '向上/下跳空并列阳线', 'size': 70,
+                                                'func': tl.CDLGAPSIDESIDEWHITE},
+                                'long_legged_doji': {'type': SmallInteger, 'cn': '长脚十字', 'size': 70,
+                                                     'func': tl.CDLLONGLEGGEDDOJI},
+                                'rickshaw_man': {'type': SmallInteger, 'cn': '黄包车夫', 'size': 70,
+                                                 'func': tl.CDLRICKSHAWMAN},
+                                'marubozu': {'type': SmallInteger, 'cn': '光头光脚/缺影线', 'size': 70,
+                                             'func': tl.CDLMARUBOZU},
+                                'three_inside_up_down': {'type': SmallInteger, 'cn': '三内部上涨和下跌', 'size': 70,
+                                                         'func': tl.CDL3INSIDE},
+                                'three_outside_up_down': {'type': SmallInteger, 'cn': '三外部上涨和下跌', 'size': 70,
+                                                          'func': tl.CDL3OUTSIDE},
+                                'three_stars_in_the_south': {'type': SmallInteger, 'cn': '南方三星', 'size': 70,
+                                                             'func': tl.CDL3STARSINSOUTH},
+                                'three_white_soldiers': {'type': SmallInteger, 'cn': '三个白兵', 'size': 70,
+                                                         'func': tl.CDL3WHITESOLDIERS},
+                                'belt_hold': {'type': SmallInteger, 'cn': '捉腰带线', 'size': 70,
+                                              'func': tl.CDLBELTHOLD},
+                                'breakaway': {'type': SmallInteger, 'cn': '脱离', 'size': 70, 'func': tl.CDLBREAKAWAY},
+                                'concealing_baby_swallow': {'type': SmallInteger, 'cn': '藏婴吞没', 'size': 70,
+                                                            'func': tl.CDLCONCEALBABYSWALL},
+                                'counterattack': {'type': SmallInteger, 'cn': '反击线', 'size': 70,
+                                                  'func': tl.CDLCOUNTERATTACK},
+                                'dragonfly_doji': {'type': SmallInteger, 'cn': '蜻蜓十字/T形十字', 'size': 70,
+                                                   'func': tl.CDLDRAGONFLYDOJI},
+                                'evening_star': {'type': SmallInteger, 'cn': '暮星', 'size': 70,
+                                                 'func': tl.CDLEVENINGSTAR},
+                                'gravestone_doji': {'type': SmallInteger, 'cn': '墓碑十字/倒T十字', 'size': 70,
+                                                    'func': tl.CDLGRAVESTONEDOJI},
+                                'hammer': {'type': SmallInteger, 'cn': '锤头', 'size': 70, 'func': tl.CDLHAMMER},
+                                'harami_pattern': {'type': SmallInteger, 'cn': '母子线', 'size': 70,
+                                                   'func': tl.CDLHARAMI},
+                                'harami_cross_pattern': {'type': SmallInteger, 'cn': '十字孕线', 'size': 70,
+                                                         'func': tl.CDLHARAMICROSS},
+                                'homing_pigeon': {'type': SmallInteger, 'cn': '家鸽', 'size': 70,
+                                                  'func': tl.CDLHOMINGPIGEON},
+                                'inverted_hammer': {'type': SmallInteger, 'cn': '倒锤头', 'size': 70,
+                                                    'func': tl.CDLINVERTEDHAMMER},
+                                'kicking': {'type': SmallInteger, 'cn': '反冲形态', 'size': 70, 'func': tl.CDLKICKING},
+                                'kicking_bull_bear': {'type': SmallInteger, 'cn': '由较长缺影线决定的反冲形态',
+                                                      'size': 70,
+                                                      'func': tl.CDLKICKINGBYLENGTH},
+                                'ladder_bottom': {'type': SmallInteger, 'cn': '梯底', 'size': 70,
+                                                  'func': tl.CDLLADDERBOTTOM},
+                                'long_line_candle': {'type': SmallInteger, 'cn': '长蜡烛', 'size': 70,
+                                                     'func': tl.CDLLONGLINE},
+                                'matching_low': {'type': SmallInteger, 'cn': '相同低价', 'size': 70,
+                                                 'func': tl.CDLMATCHINGLOW},
+                                'mat_hold': {'type': SmallInteger, 'cn': '铺垫', 'size': 70, 'func': tl.CDLMATHOLD},
+                                'morning_doji_star': {'type': SmallInteger, 'cn': '十字晨星', 'size': 70,
+                                                      'func': tl.CDLMORNINGDOJISTAR},
+                                'morning_star': {'type': SmallInteger, 'cn': '晨星', 'size': 70,
+                                                 'func': tl.CDLMORNINGSTAR},
+                                'piercing_pattern': {'type': SmallInteger, 'cn': '刺透形态', 'size': 70,
+                                                     'func': tl.CDLPIERCING},
+                                'rising_falling_three': {'type': SmallInteger, 'cn': '上升/下降三法', 'size': 70,
+                                                         'func': tl.CDLRISEFALL3METHODS},
+                                'separating_lines': {'type': SmallInteger, 'cn': '分离线', 'size': 70,
+                                                     'func': tl.CDLSEPARATINGLINES},
+                                'short_line_candle': {'type': SmallInteger, 'cn': '短蜡烛', 'size': 70,
+                                                      'func': tl.CDLSHORTLINE},
+                                'spinning_top': {'type': SmallInteger, 'cn': '纺锤', 'size': 70,
+                                                 'func': tl.CDLSPINNINGTOP},
+                                'stick_sandwich': {'type': SmallInteger, 'cn': '条形三明治', 'size': 70,
+                                                   'func': tl.CDLSTICKSANDWICH},
+                                'takuri': {'type': SmallInteger, 'cn': '探水竿', 'size': 70, 'func': tl.CDLTAKURI},
+                                'tasuki_gap': {'type': SmallInteger, 'cn': '跳空并列阴阳线', 'size': 70,
+                                               'func': tl.CDLTASUKIGAP},
+                                'tristar_pattern': {'type': SmallInteger, 'cn': '三星', 'size': 70,
+                                                    'func': tl.CDLTRISTAR},
+                                'unique_3_river': {'type': SmallInteger, 'cn': '奇特三河床', 'size': 70,
+                                                   'func': tl.CDLUNIQUE3RIVER},
+                                'upside_downside_gap': {'type': SmallInteger, 'cn': '上升/下降跳空三法', 'size': 70,
+                                                        'func': tl.CDLXSIDEGAP3METHODS}}}
+
+TABLE_CN_STOCK_KLINE_PATTERN = {'name': 'cn_stock_pattern', 'cn': '股票K线形态',
+                                'columns': TABLE_CN_STOCK_FOREIGN_KEY['columns'].copy()}
+TABLE_CN_STOCK_KLINE_PATTERN['columns'].update(STOCK_KLINE_PATTERN_DATA['columns'])
+
+# 添加买入点识别相关字段
+TABLE_BUY_POINT_PATTERN_DATA = {'name': 'buy_point_pattern_data', 'cn': '买入点形态数据',
+                                'columns': {'date': {'type': DATE, 'cn': '计算日期', 'size': 0},
+                                            'code': {'type': VARCHAR(10, _COLLATE), 'cn': '股票代码', 'size': 60},
+                                            'name': {'type': VARCHAR(50, _COLLATE), 'cn': '股票名称', 'size': 120},
+                                            'buy_point_score': {'type': FLOAT, 'cn': '买入点评分', 'size': 70},
+                                            'ma_score': {'type': FLOAT, 'cn': 'MA评分', 'size': 70},
+                                            'ma_desc': {'type': VARCHAR(50, _COLLATE), 'cn': 'MA描述', 'size': 70},
+                                            'macd_score': {'type': FLOAT, 'cn': 'MACD评分', 'size': 70},
+                                            'macd_desc': {'type': VARCHAR(50, _COLLATE), 'cn': 'MACD描述', 'size': 70},
+                                            'volume_score': {'type': FLOAT, 'cn': '成交量评分', 'size': 70},
+                                            'volume_desc': {'type': VARCHAR(50, _COLLATE), 'cn': '成交量描述', 'size': 70},
+                                            'price_score': {'type': FLOAT, 'cn': '价格评分', 'size': 70},
+                                            'price_desc': {'type': VARCHAR(50, _COLLATE), 'cn': '价格描述', 'size': 70},
+                                            'tech_score': {'type': FLOAT, 'cn': '技术评分', 'size': 70},
+                                            'tech_desc': {'type': VARCHAR(50, _COLLATE), 'cn': '技术描述', 'size': 70},
+                                            'change_5': {'type': FLOAT, 'cn': '5日涨跌幅', 'size': 70},
+                                            'change_10': {'type': FLOAT, 'cn': '10日涨跌幅', 'size': 70},
+                                            'change_20': {'type': FLOAT, 'cn': '20日涨跌幅', 'size': 70},
+                                            'current_price': {'type': FLOAT, 'cn': '当前价格', 'size': 70},
+                                            'high_60': {'type': FLOAT, 'cn': '60日最高价', 'size': 70},
+                                            'low_60': {'type': FLOAT, 'cn': '60日最低价', 'size': 70},
+                                            'is_buy_point': {'type': BIT, 'cn': '是否买入点', 'size': 70},
+                                            'buy_level': {'type': VARCHAR(20, _COLLATE), 'cn': '买入等级', 'size': 70},
+                                            'trend_direction': {'type': VARCHAR(20, _COLLATE), 'cn': '5天趋势方向', 'size': 70},
+                                            'max_gain_5d': {'type': FLOAT, 'cn': '5天最大涨幅', 'size': 70},
+                                            'max_loss_5d': {'type': FLOAT, 'cn': '5天最大跌幅', 'size': 70},
+                                            'final_change_5d': {'type': FLOAT, 'cn': '5天最终涨跌幅', 'size': 70},
+                                            'trend_strength_5d': {'type': FLOAT, 'cn': '5天趋势强度', 'size': 70},
+                                            'price_sequence_5d': {'type': VARCHAR(200, _COLLATE), 'cn': '5天价格序列', 'size': 150}}}
+
+TABLE_CN_STOCK_DAILY_FEATURES = {'name': 'cn_stock_daily_features', 'cn': '股票每日特征',
+                                 'columns': {
+                                     'date': {'type': DATE, 'cn': '日期', 'size': 0},
+                                     'code': {'type': VARCHAR(6, _COLLATE), 'cn': '代码', 'size': 60},
+                                     'open': {'type': FLOAT, 'cn': '开盘价', 'size': 70},
+                                     'high': {'type': FLOAT, 'cn': '最高价', 'size': 70},
+                                     'low': {'type': FLOAT, 'cn': '最低价', 'size': 70},
+                                     'close': {'type': FLOAT, 'cn': '收盘价', 'size': 70},
+                                     'volume': {'type': FLOAT, 'cn': '成交量', 'size': 90},
+                                     'amount': {'type': FLOAT, 'cn': '成交额', 'size': 100},
+                                     'turn': {'type': FLOAT, 'cn': '换手率', 'size': 70},
+                                     'close_mean_30': {'type': FLOAT, 'cn': '30日均价', 'size': 70},
+                                     'close_std_30': {'type': FLOAT, 'cn': '30日收盘价标准差', 'size': 70},
+                                     'volume_mean_30': {'type': FLOAT, 'cn': '30日均量', 'size': 90},
+                                     'volume_std_30': {'type': FLOAT, 'cn': '30日成交量标准差', 'size': 90},
+                                     'price_change_30': {'type': FLOAT, 'cn': '30日价格变化率(%)', 'size': 70},
+                                     'max_price_30': {'type': FLOAT, 'cn': '30日最高价', 'size': 70},
+                                     'min_price_30': {'type': FLOAT, 'cn': '30日最低价', 'size': 70},
+                                     'amplitude_mean_30': {'type': FLOAT, 'cn': '30日均振幅(%)', 'size': 70},
+                                     'ma5': {'type': FLOAT, 'cn': '5日均线', 'size': 70},
+                                     'ma10': {'type': FLOAT, 'cn': '10日均线', 'size': 70},
+                                     'ma20': {'type': FLOAT, 'cn': '20日均线', 'size': 70},
+                                     'amount_mean_30': {'type': FLOAT, 'cn': '30日均成交额', 'size': 100},
+                                     'amount_std_30': {'type': FLOAT, 'cn': '30日成交额标准差', 'size': 100},
+                                     'price_vs_ma5': {'type': FLOAT, 'cn': '股价与5日线偏离(%)', 'size': 70},
+                                     'price_vs_ma10': {'type': FLOAT, 'cn': '股价与10日线偏离(%)', 'size': 70},
+                                     'price_vs_ma20': {'type': FLOAT, 'cn': '股价与20日线偏离(%)', 'size': 70},
+                                 }}
+
+TABLE_CN_STOCK_SMART_STRATEGIES = [
+    # 技术指标策略
+    {
+        'name': 'cn_stock_strategy_oversold_bounce',
+        'cn': '超卖反弹策略', 
+        'type': 'indicator',
+        'strength': 'medium',
+        'signal_type': 'buy',
+        'columns': _tmp_columns
+    },
+    {
+        'name': 'cn_stock_strategy_overbought_drop',
+        'cn': '超买回调策略',
+        'type': 'indicator', 
+        'strength': 'medium',
+        'signal_type': 'sell',
+        'columns': _tmp_columns
+    },
+    {
+        'name': 'cn_stock_strategy_macd_golden_cross',
+        'cn': 'MACD金叉策略',
+        'type': 'indicator',
+        'strength': 'strong', 
+        'signal_type': 'buy',
+        'columns': _tmp_columns
+    },
+    {
+        'name': 'cn_stock_strategy_macd_death_cross',
+        'cn': 'MACD死叉策略',
+        'type': 'indicator',
+        'strength': 'strong',
+        'signal_type': 'sell', 
+        'columns': _tmp_columns
+    },
+    
+    # K线形态策略
+    {
+        'name': 'cn_stock_strategy_hammer_reversal',
+        'cn': '锤头反转策略',
+        'type': 'pattern',
+        'strength': 'medium',
+        'signal_type': 'buy',
+        'columns': _tmp_columns
+    },
+    {
+        'name': 'cn_stock_strategy_shooting_star',
+        'cn': '射击之星策略', 
+        'type': 'pattern',
+        'strength': 'medium',
+        'signal_type': 'sell',
+        'columns': _tmp_columns
+    },
+    {
+        'name': 'cn_stock_strategy_doji_reversal',
+        'cn': '十字星反转策略',
+        'type': 'pattern', 
+        'strength': 'strong',
+        'signal_type': 'both',
+        'columns': _tmp_columns
+    },
+    
+    # 综合策略
+    {
+        'name': 'cn_stock_strategy_breakout_momentum',
+        'cn': '突破动量策略',
+        'type': 'comprehensive',
+        'strength': 'strong',
+        'signal_type': 'buy',
+        'columns': _tmp_columns
+    },
+    {
+        'name': 'cn_stock_strategy_consolidation_breakdown', 
+        'cn': '整理破位策略',
+        'type': 'comprehensive',
+        'strength': 'strong',
+        'signal_type': 'sell',
+        'columns': _tmp_columns
+    },
+    {
+        'name': 'cn_stock_strategy_volume_surge',
+        'cn': '放量突破策略',
+        'type': 'comprehensive', 
+        'strength': 'strong',
+        'signal_type': 'buy',
+        'columns': _tmp_columns
+    }
+]
+
+# 新增：策略分析报告表
+TABLE_CN_STOCK_STRATEGY_ANALYSIS = {
+    'name': 'cn_stock_strategy_analysis',
+    'cn': '策略分析报告',
+    'columns': {
+        'date': {'type': DATE, 'cn': '分析日期', 'size': 0},
+        'total_signals': {'type': SmallInteger, 'cn': '总信号数', 'size': 70},
+        'buy_signals': {'type': SmallInteger, 'cn': '买入信号数', 'size': 70},
+        'sell_signals': {'type': SmallInteger, 'cn': '卖出信号数', 'size': 70},
+        'strong_signals': {'type': SmallInteger, 'cn': '强势信号数', 'size': 70},
+        'medium_signals': {'type': SmallInteger, 'cn': '中等信号数', 'size': 70},
+        'weak_signals': {'type': SmallInteger, 'cn': '弱势信号数', 'size': 70},
+        'indicator_signals': {'type': SmallInteger, 'cn': '技术指标信号数', 'size': 70},
+        'pattern_signals': {'type': SmallInteger, 'cn': 'K线形态信号数', 'size': 70},
+        'comprehensive_signals': {'type': SmallInteger, 'cn': '综合策略信号数', 'size': 70},
+        'market_trend': {'type': VARCHAR(50, _COLLATE), 'cn': '市场趋势', 'size': 100},
+        'market_insights': {'type': VARCHAR(500, _COLLATE), 'cn': '市场洞察', 'size': 200},
+        'top_buy_candidates': {'type': VARCHAR(1000, _COLLATE), 'cn': '热门买入候选', 'size': 300},
+        'top_sell_candidates': {'type': VARCHAR(1000, _COLLATE), 'cn': '热门卖出候选', 'size': 300},
+        'analysis_summary': {'type': VARCHAR(2000, _COLLATE), 'cn': '分析摘要', 'size': 500},
+        'llm_context': {'type': VARCHAR(5000, _COLLATE), 'cn': 'LLM问答上下文', 'size': 1000}
+    }
+}
+
+# 新增：策略信号详情表
+TABLE_CN_STOCK_STRATEGY_SIGNALS = {
+    'name': 'cn_stock_strategy_signals',
+    'cn': '策略信号详情',
+    'columns': {
+        'date': {'type': DATE, 'cn': '信号日期', 'size': 0},
+        'code': {'type': VARCHAR(6, _COLLATE), 'cn': '股票代码', 'size': 60},
+        'name': {'type': VARCHAR(20, _COLLATE), 'cn': '股票名称', 'size': 70},
+        'strategy_name': {'type': VARCHAR(50, _COLLATE), 'cn': '策略名称', 'size': 100},
+        'strategy_cn': {'type': VARCHAR(50, _COLLATE), 'cn': '策略中文名', 'size': 100},
+        'strategy_type': {'type': VARCHAR(20, _COLLATE), 'cn': '策略类型', 'size': 70},
+        'signal_type': {'type': VARCHAR(10, _COLLATE), 'cn': '信号类型', 'size': 50},
+        'strength': {'type': VARCHAR(10, _COLLATE), 'cn': '信号强度', 'size': 50},
+        'description': {'type': VARCHAR(200, _COLLATE), 'cn': '策略描述', 'size': 150},
+        'confidence_score': {'type': FLOAT, 'cn': '置信度评分', 'size': 70},
+        'risk_level': {'type': VARCHAR(10, _COLLATE), 'cn': '风险等级', 'size': 50},
+        'expected_return': {'type': FLOAT, 'cn': '预期收益率(%)', 'size': 70},
+        'stop_loss': {'type': FLOAT, 'cn': '止损位', 'size': 70},
+        'take_profit': {'type': FLOAT, 'cn': '止盈位', 'size': 70},
+        'holding_period': {'type': SmallInteger, 'cn': '建议持有天数', 'size': 70},
+        'market_cap': {'type': FLOAT, 'cn': '市值(亿元)', 'size': 100},
+        'pe_ratio': {'type': FLOAT, 'cn': '市盈率', 'size': 70},
+        'pb_ratio': {'type': FLOAT, 'cn': '市净率', 'size': 70},
+        'volume_ratio': {'type': FLOAT, 'cn': '量比', 'size': 70},
+        'price_change_5d': {'type': FLOAT, 'cn': '5日涨跌幅(%)', 'size': 70},
+        'price_change_20d': {'type': FLOAT, 'cn': '20日涨跌幅(%)', 'size': 70},
+        'rsi_current': {'type': FLOAT, 'cn': '当前RSI', 'size': 70},
+        'macd_signal': {'type': VARCHAR(20, _COLLATE), 'cn': 'MACD信号', 'size': 70},
+        'kdj_signal': {'type': VARCHAR(20, _COLLATE), 'cn': 'KDJ信号', 'size': 70},
+        'pattern_detected': {'type': VARCHAR(50, _COLLATE), 'cn': '检测到的形态', 'size': 100},
+        'technical_score': {'type': FLOAT, 'cn': '技术评分', 'size': 70},
+        'fundamental_score': {'type': FLOAT, 'cn': '基本面评分', 'size': 70},
+        'overall_score': {'type': FLOAT, 'cn': '综合评分', 'size': 70},
+        'create_time': {'type': DATETIME, 'cn': '创建时间', 'size': 0},
+        'update_time': {'type': DATETIME, 'cn': '更新时间', 'size': 0}
+    }
+}
+
+def get_field_cn(key, table):
+    f = table.get('columns').get(key)
+    if f is None:
+        return key
+    return f.get('cn')
+
+
+def get_field_cns(cols):
+    data = []
+    for k in cols:
+        if k == 'code':
+            data.append({"value": k, "caption": cols[k]['cn'], "width": cols[k]['size'],
+                         "headerStyle": {"font": "bold 9pt Calibri", "wordWrap": "true"}, "style": ""})
+        elif k == 'change_rate':
+            data.append({"value": k, "caption": cols[k]['cn'], "width": cols[k]['size'],
+                         "headerStyle": {"font": "bold 9pt Calibri", "wordWrap": "true"}, "conditionalFormats": [
+                    {"ruleType": "formulaRule", "formula": "@>0", "style": {"foreColor": "red"}},
+                    {"ruleType": "formulaRule", "formula": "@<0", "style": {"foreColor": "green"}}]})
+        else:
+            data.append({"value": k, "caption": cols[k]['cn'], "width": cols[k]['size'],
+                         "headerStyle": {"font": "bold 9pt Calibri", "wordWrap": "true"}})
+        # data.append({"value": k, "caption": cols[k]['cn'], "width": cols[k]['size'], "headerStyle": {"font": "bold 9pt Calibri", "wordWrap": "true"}})
+        # data.append({"name": k, "displayName": cols[k]['cn'], "size": cols[k]['size']})
+    return data
+
+
+def get_field_types(cols):
+    data = {}
+    for k in cols:
+        data[k] = cols[k]['type']
+    return data
+
+
+def get_field_type_name(col_type):
+    if col_type == DATE:
+        return "datetime"
+    elif col_type == FLOAT or col_type == BIGINT or col_type == SmallInteger or col_type == BIT:
+        return "numeric"
+    else:
+        return "string"
